@@ -66,6 +66,9 @@ async function processPriceDimension(
     // No provider or model is things not overly useful to us
     if (!attributes.provider || !attributes.model) return;
 
+    // Ergo uses cross-region pricing profiles that the per-region table cannot represent.
+    if (attributes.provider === "Amazon" && attributes.model === "Amazon Ergo 1.0") return;
+
     const slugifiedModel = slugify(attributes.model, attributes.provider);
     let modelEntry = fmt.models[slugifiedModel];
     if (!modelEntry) {
