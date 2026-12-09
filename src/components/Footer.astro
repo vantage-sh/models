@@ -10,8 +10,11 @@ const formattedDate = new Date(data.scrapedAt).toLocaleDateString("en-US", {
 
 <footer class="border-t border-border h-[3rem] sticky bottom-0 text-xs text-muted-foreground bg-background z-10">
     <div class="flex items-center justify-between h-full px-4">
-        <div class="hidden md:block">
-            Updated {formattedDate}
+        <div class:list={["min-w-0", { "hidden md:block": !data.humanitysLastExamScoresCarriedForward }]}>
+            <div class="hidden md:block">Updated {formattedDate}</div>
+            {data.humanitysLastExamScoresCarriedForward && (
+                <div>Humanity’s Last Exam scores are from a previous update.</div>
+            )}
         </div>
         <div class="hidden md:block">
             vantage.sh/models &mdash; AI Model Comparison

@@ -4,7 +4,9 @@ import {
     array,
     number,
     object,
+    optional,
     parse,
+    record,
     string,
     type BaseSchema,
     type InferOutput,
@@ -453,9 +455,9 @@ export function getTokenizerForModel(modelId: string, provider: string): Tokeniz
 async function fetchAndParse<S extends BaseSchema<any, any, any>>(
     url: string,
     schema: S,
-    headers?: Record<string, string>
+    options?: RequestInit
 ): Promise<InferOutput<S>> {
-    const res = await fetch(url, headers ? { headers } : undefined);
+    const res = await fetch(url, options);
     if (!res.ok) {
         throw new Error(`Failed to fetch ${url}: ${res.status} ${res.statusText}`);
     }
@@ -526,20 +528,51 @@ const hleLeaderboardItem = object({
     benchmark_score: number(),
 });
 
-let hleResult: Promise<Array<InferOutput<typeof hleLeaderboardItem>>> | null = null;
+type HleScores = {
+    carriedForward: boolean;
+    findScore: (modelId: string) => number | undefined;
+};
 
-async function getHumanitysLastExamScores() {
-    if (hleResult) {
-        return hleResult;
+let hleResult: Promise<HleScores> | null = null;
+
+async function loadHumanitysLastExamScores(): Promise<HleScores> {
+    try {
+        const { entries } = await fetchAndParse(
+            "https://api.zeroeval.com/leaderboard/benchmarks/humanity's-last-exam",
+            object({ entries: array(hleLeaderboardItem) }),
+            { signal: AbortSignal.timeout(15_000) }
+        );
+        return {
+            carriedForward: false,
+            findScore(modelId) {
+                const entry = entries.find((item) =>
+                    item.model_id.toLowerCase().startsWith(modelId.toLowerCase())
+                );
+                return entry && entry.benchmark_score * 100;
+            },
+        };
+    } catch (error) {
+        console.warn("Using published Humanity's Last Exam scores:", error);
+        const { models } = await fetchAndParse(
+            "https://models-vantage-sh.vercel.app/models/data.json",
+            object({
+                models: record(
+                    string(),
+                    object({ humanitysLastExamPercentage: optional(number()) })
+                ),
+            }),
+            { signal: AbortSignal.timeout(15_000), cache: "no-store" }
+        );
+        return {
+            carriedForward: true,
+            findScore: (modelId) => models[modelId]?.humanitysLastExamPercentage,
+        };
     }
-    const res = fetchAndParse(
-        "https://api.zeroeval.com/leaderboard/benchmarks/humanity's-last-exam",
-        object({
-            entries: array(hleLeaderboardItem),
-        })
-    ).then((x) => x.entries);
-    hleResult = res;
-    return res;
+}
+
+export function getHumanitysLastExamScores() {
+    hleResult ??= loadHumanitysLastExamScores();
+    return hleResult;
 }
 
 const NUMBER_DASH_NUMBER_REGEX = /(\d+)-(\d+)/g;
@@ -606,11 +639,9 @@ export async function addBenchmarkDataForModel(modelId: string): Promise<{
     }
 
     // Humanity's Last Exam
-    const hleEntry = hleScores.find((entry) =>
-        entry.model_id.toLowerCase().startsWith(modelId.toLowerCase())
-    );
-    if (hleEntry) {
-        result.humanitysLastExamPercentage = hleEntry.benchmark_score * 100;
+    const hleScore = hleScores.findScore(modelId);
+    if (hleScore !== undefined) {
+        result.humanitysLastExamPercentage = hleScore;
     }
 
     return result;
