@@ -12,7 +12,6 @@ import scrapeAwsImageData from "./scrapers/aws-image";
 import scrapeOpenaiImageData from "./scrapers/openai-image";
 import scrapeGcpImageData from "./scrapers/gcp-image";
 import scrapeAzureData from "./scrapers/azure";
-import { getHumanitysLastExamScores } from "./constants";
 import { writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
@@ -44,10 +43,6 @@ async function main() {
         scrapeOpenaiImageData(fmt),
         scrapeGcpImageData(fmt),
     ]);
-    const hleScores = await getHumanitysLastExamScores();
-    if (hleScores.carriedForward) {
-        fmt.humanitysLastExamScoresCarriedForward = true;
-    }
 
     // Output the data as JSON
     writeFileSync(dataJsonPath, JSON.stringify(fmt, null, 4), "utf-8");

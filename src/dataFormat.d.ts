@@ -166,7 +166,6 @@ type VendorInfo = {
 
 export type DataFormat = {
     scrapedAt: string; // ISO 8601 timestamp of when the scraper last ran
-    humanitysLastExamScoresCarriedForward?: boolean;
     vendors: Record<string, VendorInfo>;
     models: Record<string, Model>;
     imageModels: Record<string, ImageModel>;

@@ -528,28 +528,22 @@ const hleLeaderboardItem = object({
     benchmark_score: number(),
 });
 
-type HleScores = {
-    carriedForward: boolean;
-    findScore: (modelId: string) => number | undefined;
-};
+type HleScoreLookup = (modelId: string) => number | undefined;
 
-let hleResult: Promise<HleScores> | null = null;
+let hleResult: Promise<HleScoreLookup> | null = null;
 
-async function loadHumanitysLastExamScores(): Promise<HleScores> {
+async function loadHumanitysLastExamScores(): Promise<HleScoreLookup> {
     try {
         const { entries } = await fetchAndParse(
             "https://api.zeroeval.com/leaderboard/benchmarks/humanity's-last-exam",
             object({ entries: array(hleLeaderboardItem) }),
             { signal: AbortSignal.timeout(15_000) }
         );
-        return {
-            carriedForward: false,
-            findScore(modelId) {
-                const entry = entries.find((item) =>
-                    item.model_id.toLowerCase().startsWith(modelId.toLowerCase())
-                );
-                return entry && entry.benchmark_score * 100;
-            },
+        return (modelId) => {
+            const entry = entries.find((item) =>
+                item.model_id.toLowerCase().startsWith(modelId.toLowerCase())
+            );
+            return entry && entry.benchmark_score * 100;
         };
     } catch (error) {
         console.warn("Using published Humanity's Last Exam scores:", error);
@@ -563,14 +557,11 @@ async function loadHumanitysLastExamScores(): Promise<HleScores> {
             }),
             { signal: AbortSignal.timeout(15_000), cache: "no-store" }
         );
-        return {
-            carriedForward: true,
-            findScore: (modelId) => models[modelId]?.humanitysLastExamPercentage,
-        };
+        return (modelId) => models[modelId]?.humanitysLastExamPercentage;
     }
 }
 
-export function getHumanitysLastExamScores() {
+function getHumanitysLastExamScores() {
     hleResult ??= loadHumanitysLastExamScores();
     return hleResult;
 }
@@ -639,7 +630,7 @@ export async function addBenchmarkDataForModel(modelId: string): Promise<{
     }
 
     // Humanity's Last Exam
-    const hleScore = hleScores.findScore(modelId);
+    const hleScore = hleScores(modelId);
     if (hleScore !== undefined) {
         result.humanitysLastExamPercentage = hleScore;
     }
